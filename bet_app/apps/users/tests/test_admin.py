@@ -31,6 +31,7 @@ class TestUserAdmin:
             url,
             data={
                 "username": "test",
+                "email": "test@example.com",
                 "password1": "My_R@ndom-P@ssw0rd",
                 "password2": "My_R@ndom-P@ssw0rd",
             },
@@ -45,8 +46,9 @@ class TestUserAdmin:
         assert response.status_code == HTTPStatus.OK
 
     @pytest.fixture
-    def _force_allauth(self, settings):
+    def _force_allauth(self, settings, monkeypatch):
         settings.DJANGO_ADMIN_FORCE_ALLAUTH = True
+        monkeypatch.setattr(admin.site, "login", admin.site.login)
         # Reload the admin module to apply the setting change
         import bet_app.apps.users.admin as users_admin  # noqa: PLC0415
 

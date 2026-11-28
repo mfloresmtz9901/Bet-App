@@ -38,7 +38,6 @@ def test_list_users_as_authenticated_user(client: Client, user: User):
     assert response.json() == [
         {
             "email": user.email,
-            "name": user.name,
             "url": f"/api/users/{user.username}/",
             "username": user.username,
         },
@@ -55,7 +54,6 @@ def test_retrieve_current_user(client: Client, user: User):
     assert response.status_code == HTTPStatus.OK
     assert response.json() == {
         "email": user.email,
-        "name": user.name,
         "url": f"/api/users/{user.username}/",
         "username": user.username,
     }
@@ -71,7 +69,6 @@ def test_retrieve_user(client: Client, user: User):
     assert response.status_code == HTTPStatus.OK
     assert response.json() == {
         "email": user.email,
-        "name": user.name,
         "url": f"/api/users/{user.username}/",
         "username": user.username,
     }
@@ -90,49 +87,58 @@ def test_retrieve_another_user(client: Client, user: User):
 
 
 def test_update_current_user(client: Client):
-    user = UserFactory.create(name="Old")
+    user = UserFactory.create(username="old")
     client.force_login(user)
 
     response = client.patch(
         reverse("api:update_current_user"),
-        data='{"name": "New Name", "username": "old"}',
+        data={"email": "updated@example.com", "username": "updated"},
         content_type="application/json",
     )
 
     assert response.status_code == HTTPStatus.OK, response.json()
     assert response.json() == {
-        "email": user.email,
-        "name": "New Name",
-        "username": "old",
-        "url": "/api/users/old/",
+        "email": "updated@example.com",
+        "username": "updated",
+        "url": "/api/users/updated/",
     }
+    user.refresh_from_db()
+    assert user.email == "updated@example.com"
+    assert user.username == "updated"
 
 
 def test_update_user(client: Client):
-    user = UserFactory.create(name="Old", username="old")
+    user = UserFactory.create(username="old")
     client.force_login(user)
 
     response = client.patch(
         reverse("api:update_user", kwargs={"username": "old"}),
-        data='{"name": "New Name", "username": "old"}',
+        data={"email": "updated@example.com", "username": "updated"},
         content_type="application/json",
     )
 
     assert response.status_code == HTTPStatus.OK, response.json()
     assert response.json() == {
-        "email": user.email,
-        "name": "New Name",
-        "url": "/api/users/old/",
-        "username": "old",
+        "email": "updated@example.com",
+        "url": "/api/users/updated/",
+        "username": "updated",
     }
+    user.refresh_from_db()
+    assert user.email == "updated@example.com"
+    assert user.username == "updated"
 
 
-def test_login_success(client: Client):
+@pytest.mark.parametrize(
+    ("url_name", "path"),
+    [("api:login", "/api/users/login/"), ("api:auth_login", "/api/auth/login/")],
+)
+def test_login_success(client: Client, url_name: str, path: str):
     password = secrets.token_urlsafe()
     user = UserFactory.create(password=password)
 
+    assert reverse(url_name) == path
     response = client.post(
-        reverse("api:login"),
+        path,
         data=f'{{"email": "{user.email}", "password": "{password}"}}',
         content_type="application/json",
     )
@@ -176,7 +182,6 @@ def test_retrieve_current_user_with_jwt(client: Client):
     assert response.status_code == HTTPStatus.OK
     assert response.json() == {
         "email": user.email,
-        "name": user.name,
         "url": f"/api/users/{user.username}/",
         "username": user.username,
     }

@@ -11,7 +11,7 @@
     <div class="row">
       <div class="col-sm-12">
         <h2>{{ object.username }}</h2>
-        {% if object.name %}<p>{{ object.name }}</p>{% endif %}
+        {% if object.get_full_name %}<p>{{ object.get_full_name }}</p>{% endif %}
       </div>
     </div>
     {% if object == request.user %}
