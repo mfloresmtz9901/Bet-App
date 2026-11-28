@@ -51,7 +51,7 @@ class MatchStatisticsTests(TestCase):
 
     def test_invalid_side_is_rejected(self):
         with pytest.raises(IntegrityError), transaction.atomic():
-            MatchTeamStatistics.objects.create(match=self.match, side="other")
+            MatchTeamStatistics.objects.create(match=self.match, side="oops")
 
     def test_negative_statistics_are_rejected(self):
         for field in ("corners", "yellow_cards", "shots_on_target"):

@@ -19,13 +19,19 @@ class User(AbstractUser):
         ("AD", _("Admin")),
     ]
     user_type = models.CharField(
-        max_length=2, null=True, blank=True, verbose_name=_("User Type"), choices=USER_TYPE_CHOICES
+        max_length=2,
+        blank=True,
+        verbose_name=_("User Type"),
+        choices=USER_TYPE_CHOICES,
     )
 
     @property
     def is_platform_admin(self):
         """Helper property to identify platform admins."""
         return self.user_type == "AD"
+
+    def get_absolute_url(self) -> str:
+        return reverse("users:detail", kwargs={"username": self.username})
 
     def __str__(self):
         return f"{self.email} ({'Admin' if self.user_type == 'AD' else 'User'})"
