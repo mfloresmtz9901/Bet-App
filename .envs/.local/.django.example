@@ -1,0 +1,8 @@
+# Local development defaults
+USE_DOCKER=yes
+IPYTHONDIR=/app/.ipython
+REDIS_URL=redis://redis:6379/0
+CELERY_FLOWER_USER=local
+CELERY_FLOWER_PASSWORD=local-only
+JWT_AUTH_COOKIE_NAME=bet_access_token
+API_FOOTBALL_KEY=
