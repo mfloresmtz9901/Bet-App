@@ -58,7 +58,16 @@ Settings modules in `config/settings/`:
 - `test.py` — used by pytest (`--ds=config.settings.test`).
 - `production.py` — S3 storage, Mailgun, Sentry, etc.
 
-Env files are in `.envs/.local/` (`.django` and `.postgres`). The `JWT_AUTH_COOKIE_NAME` env var is required even in local/test settings.
+Before the first Docker Compose run, create any missing local env files from
+the templates. Keep existing files if you already configured them.
+
+```bash
+cp -n .envs/.local/.django.example .envs/.local/.django
+cp -n .envs/.local/.postgres.example .envs/.local/.postgres
+```
+
+Set any integration credentials in your local copy. The
+`JWT_AUTH_COOKIE_NAME` env var is required even in local/test settings.
 
 ### Authentication
 

@@ -40,6 +40,11 @@ jobs:
       - name: Checkout Code Repository
         uses: actions/checkout@v6
 
+      - name: Prepare local environment files
+        run: |
+          cp .envs/.local/.django.example .envs/.local/.django
+          cp .envs/.local/.postgres.example .envs/.local/.postgres
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 

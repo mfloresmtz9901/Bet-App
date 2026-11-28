@@ -276,3 +276,6 @@ bet_app/media/
 .env
 .envs/*
 !.envs/.local/
+.envs/.local/*
+!.envs/.local/.django.example
+!.envs/.local/.postgres.example
