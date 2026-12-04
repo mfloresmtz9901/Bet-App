@@ -136,3 +136,21 @@ class Participation(models.Model):
 
     def __str__(self):
         return f"{self.team.name} - {self.season}"
+
+
+class FootballCatalogRun(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        PARTIAL = "partial", "Partial"
+        FAILED = "failed", "Failed"
+
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.RUNNING
+    )
+    results = models.JSONField(default=list, blank=True)
+
+    def __str__(self):
+        return f"Football catalog run {self.pk}"
