@@ -13,7 +13,7 @@ from bet_app.apps.matches.tasks import monitor_kickoffs
 
 
 class Command(BaseCommand):
-    help = "Generate admin kickoff alerts or install the five-minute schedule."
+    help = "Generate admin kickoff alerts or install the three-minute schedule."
 
     def add_arguments(self, parser):
         scope = parser.add_mutually_exclusive_group(required=True)
@@ -51,7 +51,7 @@ class Command(BaseCommand):
     @transaction.atomic
     def install_schedule(self, league_id):
         schedule, _ = CrontabSchedule.objects.get_or_create(
-            minute="*/5",
+            minute="*/3",
             hour="*",
             day_of_week="*",
             day_of_month="*",
@@ -75,4 +75,4 @@ class Command(BaseCommand):
         scope = (
             f"league {league_id}" if league_id is not None else "all enabled leagues"
         )
-        self.stdout.write(f"Scheduled kickoff checks every five minutes for {scope}.")
+        self.stdout.write(f"Scheduled kickoff checks every three minutes for {scope}.")

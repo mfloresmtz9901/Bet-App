@@ -10,6 +10,8 @@ from .api_football import TransientProviderError
 from .api_football import fetch
 from .football_catalog import sync_leagues
 from .football_catalog import sync_teams
+from .football_catalog import sync_uefa_cup
+from .models import UEFA_CLUB_CUP_IDS
 from .models import Competition
 from .models import Country
 from .models import FootballCatalogRun
@@ -33,7 +35,7 @@ def refresh_football_catalog():
 def record_refresh():
     run = FootballCatalogRun.objects.create()
     try:
-        refresh_countries(run.results)
+        refresh_competitions(run.results)
     except Exception as exc:
         run.results.append(
             {
@@ -61,7 +63,7 @@ def record_refresh():
     return run
 
 
-def refresh_countries(results):
+def refresh_competitions(results):
     api_key = os.environ.get("API_FOOTBALL_KEY", "").strip()
     if not api_key:
         msg = "Set API_FOOTBALL_KEY before refreshing the football catalog."
@@ -69,29 +71,49 @@ def refresh_countries(results):
     today = timezone.localdate(timezone=ZoneInfo(SCHEDULE_TIMEZONE))
 
     for country in Country.objects.filter(deactivate=False).order_by("code"):
-        catalog = {"stage": "catalog", "country": country.code}
-        try:
-            leagues = fetch(api_key, "leagues", code=country.code)
-        except CommandError as exc:
-            results.append(failure_result(catalog, exc))
-            continue
-        if not leagues:
-            error = CommandError("Provider returned an empty competition list.")
-            results.append(failure_result(catalog, error))
-            continue
-        sync_leagues(country, leagues)
-        results.append(
-            {**catalog, "outcome": "succeeded", "competitions": len(leagues)}
-        )
+        refresh_catalog_scope(api_key, today, results, country=country)
 
-        competitions = Competition.objects.enabled_for_import().filter(country=country)
-        enabled = competitions.in_bulk(field_name="remote_id")
-        for item in leagues:
-            league_id = item["league"]["id"]
-            if league_id in enabled:
-                refresh_seasons(
-                    api_key, enabled[league_id], item["seasons"], today, results
-                )
+    uefa_ids = (
+        Competition.objects.enabled_for_import()
+        .filter(country__isnull=True, remote_id__in=UEFA_CLUB_CUP_IDS)
+        .order_by("remote_id")
+        .values_list("remote_id", flat=True)
+    )
+    for league_id in uefa_ids:
+        refresh_catalog_scope(api_key, today, results, league_id=league_id)
+
+
+def refresh_catalog_scope(api_key, today, results, *, country=None, league_id=None):
+    if country is None:
+        catalog = {"stage": "catalog", "league_id": league_id}
+        filters = {"id": league_id}
+    else:
+        catalog = {"stage": "catalog", "country": country.code}
+        filters = {"code": country.code}
+
+    try:
+        leagues = fetch(api_key, "leagues", **filters)
+        if country is None:
+            leagues = sync_uefa_cup(league_id, leagues)
+    except CommandError as exc:
+        results.append(failure_result(catalog, exc))
+        return
+    if not leagues:
+        error = CommandError("Provider returned an empty competition list.")
+        results.append(failure_result(catalog, error))
+        return
+    if country is not None:
+        sync_leagues(country, leagues)
+    results.append({**catalog, "outcome": "succeeded", "competitions": len(leagues)})
+
+    enabled = Competition.objects.enabled_for_import().filter(country=country)
+    selected = enabled.in_bulk(
+        [item["league"]["id"] for item in leagues], field_name="remote_id"
+    )
+    for item in leagues:
+        competition = selected.get(item["league"]["id"])
+        if competition is not None:
+            refresh_seasons(api_key, competition, item["seasons"], today, results)
 
 
 def select_seasons(provider_seasons, today):

@@ -32,14 +32,14 @@ FIXTURE_STATUSES = {
 }
 
 
-def import_fixtures(api_key, season, date_from, date_to):
+def import_fixtures(api_key, season, date_from, date_to, *, fixture_timezone="UTC"):
     league_id = season.competition.remote_id
     filters = {
         "league": league_id,
         "season": season.year,
         "from": date_from.isoformat(),
         "to": date_to.isoformat(),
-        "timezone": "UTC",
+        "timezone": fixture_timezone,
     }
     fixtures = fetch(api_key, "fixtures", **filters)
     team_ids = season_team_ids(season)
@@ -135,6 +135,7 @@ def fixture_values(item, fixture_id, league_id, season_year):
         away_id,
         {
             "status": status,
+            "provider_status": provider_status,
             "kickoff": kickoff,
             "home_goals": goals.get("home"),
             "away_goals": goals.get("away"),

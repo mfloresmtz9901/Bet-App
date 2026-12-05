@@ -4,13 +4,35 @@ from django.contrib import admin
 from django.utils import timezone
 
 from .fixture_refresh import SCHEDULE_TIMEZONE
+from .models import CornerAlert
 from .models import FixtureImportRun
 from .models import KickoffAlert
+from .models import LiveMatchSample
 from .models import Match
+from .models import MatchAnalysisSnapshot
+from .models import MatchTeamStatistics
+
+
+class MatchTeamStatisticsInline(admin.TabularInline):
+    model = MatchTeamStatistics
+    fields = (
+        "side",
+        "corners",
+        "yellow_cards",
+        "shots_on_target",
+        "is_final",
+        "updated_at",
+    )
+    readonly_fields = fields
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Match)
 class MatchAdmin(admin.ModelAdmin):
+    inlines = (MatchTeamStatisticsInline,)
     list_display = (
         "remote_id",
         "season",
@@ -18,6 +40,7 @@ class MatchAdmin(admin.ModelAdmin):
         "home_team",
         "away_team",
         "status",
+        "provider_status",
         "home_goals",
         "away_goals",
     )
@@ -31,6 +54,7 @@ class MatchAdmin(admin.ModelAdmin):
         "home_team",
         "away_team",
         "status",
+        "provider_status",
         "home_goals",
         "away_goals",
         "home_penalties",
@@ -84,6 +108,99 @@ class KickoffAlertAdmin(admin.ModelAdmin):
     @admin.display(description="Current match status", ordering="match__status")
     def current_status(self, alert):
         return alert.match.get_status_display()
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MatchAnalysisSnapshot)
+class MatchAnalysisSnapshotAdmin(admin.ModelAdmin):
+    list_display = (
+        "match",
+        "kind",
+        "captured_at",
+        "match_status",
+        "home_expected_corners",
+        "away_expected_corners",
+        "home_corners",
+        "away_corners",
+    )
+    readonly_fields = (*list_display, "baseline_evidence")
+    list_filter = ("kind", "match_status")
+    list_select_related = ("match__home_team", "match__away_team")
+    search_fields = (
+        "=match__remote_id",
+        "match__home_team__name",
+        "match__away_team__name",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(LiveMatchSample)
+class LiveMatchSampleAdmin(admin.ModelAdmin):
+    list_display = (
+        "match",
+        "elapsed_minute",
+        "v1_chances",
+        "v2_chances",
+        "captured_at",
+    )
+    readonly_fields = (
+        *list_display,
+        "rivalry_label",
+        "fixture",
+        "team_statistics",
+        "player_statistics",
+        "forecasts",
+        "shadow_forecasts",
+    )
+    list_select_related = ("match__home_team", "match__away_team")
+    search_fields = ("=match__remote_id",)
+
+    @admin.display(description="v1 home / away")
+    def v1_chances(self, sample):
+        return self.corner_chances(sample.forecasts)
+
+    @admin.display(description="v2 home / away")
+    def v2_chances(self, sample):
+        return self.corner_chances(sample.shadow_forecasts)
+
+    def corner_chances(self, forecasts):
+        return " / ".join(
+            f"{forecasts[side]['probability']:.0%}" if side in forecasts else "—"
+            for side in MatchTeamStatistics.Side.values
+        )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CornerAlert)
+class CornerAlertAdmin(admin.ModelAdmin):
+    list_display = ("match", "side", "threshold", "chance", "created_at")
+    readonly_fields = (*list_display, "sample", "recent_corner_totals")
+    list_select_related = ("match__home_team", "match__away_team", "sample")
+    search_fields = ("=match__remote_id",)
+
+    @admin.display(description="Estimated chance", ordering="probability")
+    def chance(self, alert):
+        return f"{alert.probability:.0%}"
+
+    @admin.display(description="Recent corner totals (newest first)")
+    def recent_corner_totals(self, alert):
+        recent = alert.sample.forecasts[alert.side]["recent_results"]
+        return ", ".join(str(item["corners"]) for item in recent)
 
     def has_add_permission(self, request):
         return False

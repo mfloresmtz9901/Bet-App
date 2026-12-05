@@ -6,14 +6,16 @@ from django.db import transaction
 
 from bet_app.apps.core_data.api_football import fetch
 from bet_app.apps.core_data.football_catalog import sync_leagues
+from bet_app.apps.core_data.football_catalog import sync_uefa_cup
+from bet_app.apps.core_data.models import UEFA_CLUB_CUP_IDS
 from bet_app.apps.core_data.models import Country
 
 
 class Command(BaseCommand):
-    help = "Sync API-Football countries or discover leagues in enabled countries."
+    help = "Sync API-Football countries, domestic leagues, or UEFA club cups."
 
     def add_arguments(self, parser):
-        parser.add_argument("catalog", choices=("countries", "leagues"))
+        parser.add_argument("catalog", choices=("countries", "leagues", "uefa"))
 
     def handle(self, *args, **options):
         api_key = os.environ.get("API_FOOTBALL_KEY", "").strip()
@@ -28,6 +30,12 @@ class Command(BaseCommand):
                 f"Synced {len(countries) - skipped} countries. "
                 f"Skipped {skipped} entries without a country code."
             )
+            return
+
+        if options["catalog"] == "uefa":
+            for league_id in UEFA_CLUB_CUP_IDS:
+                cups = sync_uefa_cup(league_id, fetch(api_key, "leagues", id=league_id))
+                self.stdout.write(f"{league_id}: synced {cups[0]['league']['name']}.")
             return
 
         for country in Country.objects.filter(deactivate=False).order_by("code"):

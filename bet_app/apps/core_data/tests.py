@@ -343,3 +343,59 @@ def test_weekly_catalog_schedule_is_idempotent():
     assert task.crontab.minute == "0"
     assert task.crontab.day_of_week == "1"
     assert str(task.crontab.timezone) == "America/Mexico_City"
+
+
+@pytest.mark.django_db
+def test_uefa_catalog_opt_in_and_weekly_refresh(monkeypatch):
+    monkeypatch.setenv("API_FOOTBALL_KEY", "test-key")
+
+    def league_payload(league_id):
+        return [
+            {
+                "league": {
+                    "id": league_id,
+                    "name": f"UEFA cup {league_id}",
+                    "type": "Cup",
+                },
+                "country": {"name": "World", "code": None},
+                "seasons": [{"year": 2026, "current": True}],
+            }
+        ]
+
+    for fixture in (
+        "bet_app.apps.core_data.management.commands.sync_football_catalog.fetch",
+        "bet_app.apps.core_data.football_refresh.fetch",
+    ):
+        monkeypatch.setattr(
+            fixture,
+            Mock(
+                side_effect=lambda key, endpoint, **filters: (
+                    league_payload(filters["id"])
+                    if endpoint == "leagues"
+                    else [{"team": {"id": 501, "name": "European club"}}]
+                ),
+            ),
+        )
+
+    call_command("sync_football_catalog", "uefa")
+    assert set(Competition.objects.values_list("remote_id", flat=True)) == {2, 3, 848}
+    assert not Competition.objects.enabled_for_import().exists()
+    cup = Competition.objects.get(remote_id=2)
+    cup.active = True
+    cup.save(update_fields=["active"])
+    Competition.objects.create(
+        remote_id=9999, name="Unrelated World cup", type="Cup", active=True
+    )
+    assert list(Competition.objects.enabled_for_import()) == [cup]
+
+    call_command("refresh_football_catalog")
+    assert [
+        result["league_id"] for result in FootballCatalogRun.objects.get().results
+    ] == [
+        cup.remote_id,
+        cup.remote_id,
+    ]
+    assert cup.seasons.get(year=2026).participations.get().team.name == "European club"
+    cup.refresh_from_db()
+    assert cup.country_id is None
+    assert cup.active
