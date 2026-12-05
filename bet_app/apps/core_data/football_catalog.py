@@ -1,3 +1,4 @@
+from django.core.management.base import CommandError
 from django.db import transaction
 
 from .models import Competition
@@ -6,6 +7,21 @@ from .models import Country
 from .models import Participation
 from .models import Team
 from .models import Venue
+
+
+def sync_uefa_cup(league_id, leagues):
+    cups = [
+        item
+        for item in leagues
+        if item["league"]["id"] == league_id
+        and item["league"]["type"] == Competition.Format.CUP
+        and item.get("country", {}).get("name") == "World"
+    ]
+    if len(cups) != 1:
+        msg = f"API-Football returned no unique World cup for league {league_id}."
+        raise CommandError(msg)
+    sync_leagues(None, cups)
+    return cups
 
 
 @transaction.atomic

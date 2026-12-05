@@ -126,7 +126,7 @@ def test_kickoff_monitor_schedule_is_idempotent(competition):
     assert task.enabled
     assert task.task == monitor_kickoffs.name
     assert json.loads(task.kwargs) == {"league_id": LEAGUE_ID}
-    assert task.crontab.minute == "*/5"
+    assert task.crontab.minute == "*/3"
     assert str(task.crontab.timezone) == "America/Mexico_City"
     call_command("monitor_football_kickoffs", "--all-active", "--install-schedule")
     assert PeriodicTask.objects.get(name=task.name).pk == task.pk

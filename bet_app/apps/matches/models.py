@@ -34,6 +34,8 @@ class Match(models.Model):
         choices=Status.choices,
         default=Status.SCHEDULED,
     )
+    provider_status = models.CharField(max_length=8, blank=True)
+    rivalry_label = models.CharField(max_length=120, blank=True)
     home_goals = models.PositiveSmallIntegerField(null=True, blank=True)
     away_goals = models.PositiveSmallIntegerField(null=True, blank=True)
     home_penalties = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -88,6 +90,7 @@ class MatchTeamStatistics(models.Model):
     corners = models.PositiveIntegerField(null=True, blank=True)
     yellow_cards = models.PositiveIntegerField(null=True, blank=True)
     shots_on_target = models.PositiveIntegerField(null=True, blank=True)
+    is_final = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -148,3 +151,93 @@ class KickoffAlert(models.Model):
 
     def __str__(self):
         return str(self.match)
+
+
+class MatchAnalysisSnapshot(models.Model):
+    class Kind(models.TextChoices):
+        PREDICTION = "prediction", "Pre-match prediction (v1)"
+        PREDICTION_V2 = "prediction_v2", "Pre-match prediction (v2)"
+        OBSERVATION = "observation", "Match observation"
+
+    match = models.ForeignKey(
+        Match, on_delete=models.CASCADE, related_name="analysis_snapshots"
+    )
+    kind = models.CharField(max_length=13, choices=Kind.choices)
+    baseline_evidence = models.JSONField(default=dict, blank=True)
+    captured_at = models.DateTimeField(auto_now_add=True)
+    match_status = models.CharField(max_length=12, choices=Match.Status.choices)
+    home_expected_corners = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    away_expected_corners = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    home_corners = models.PositiveIntegerField(null=True, blank=True)
+    away_corners = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-captured_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match"],
+                condition=models.Q(kind="prediction"),
+                name="unique_match_analysis_prediction",
+            ),
+            models.UniqueConstraint(
+                fields=["match"],
+                condition=models.Q(kind="prediction_v2"),
+                name="unique_match_analysis_prediction_v2",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.match} - {self.get_kind_display()}"
+
+
+class LiveMatchSample(models.Model):
+    match = models.ForeignKey(
+        Match, on_delete=models.CASCADE, related_name="live_samples"
+    )
+    captured_at = models.DateTimeField(auto_now_add=True)
+    elapsed_minute = models.PositiveSmallIntegerField(null=True, blank=True)
+    rivalry_label = models.CharField(max_length=120, blank=True)
+    fixture = models.JSONField()
+    team_statistics = models.JSONField(default=list, blank=True)
+    player_statistics = models.JSONField(default=list, blank=True)
+    forecasts = models.JSONField(default=dict, blank=True)
+    shadow_forecasts = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("-captured_at", "-pk")
+        indexes = [
+            models.Index(
+                fields=["match", "-captured_at"], name="live_sample_match_time"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.match} - {self.captured_at}"
+
+
+class CornerAlert(models.Model):
+    match = models.ForeignKey(
+        Match, on_delete=models.CASCADE, related_name="corner_alerts"
+    )
+    sample = models.ForeignKey(
+        LiveMatchSample, on_delete=models.CASCADE, related_name="corner_alerts"
+    )
+    side = models.CharField(max_length=4, choices=MatchTeamStatistics.Side.choices)
+    threshold = models.PositiveSmallIntegerField()
+    probability = models.FloatField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "side", "threshold"], name="unique_match_corner_alert"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.match} - {self.side} {self.threshold}+ corners"

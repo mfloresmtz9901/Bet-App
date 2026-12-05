@@ -11,9 +11,17 @@ class Country(models.Model):
         return self.name
 
 
+UEFA_CLUB_CUP_IDS = (2, 3, 848)
+
+
 class CompetitionQuerySet(models.QuerySet):
     def enabled_for_import(self):
-        return self.filter(active=True, deactivate=False, country__deactivate=False)
+        return self.filter(active=True, deactivate=False).filter(
+            models.Q(country__deactivate=False)
+            | models.Q(
+                country__isnull=True, remote_id__in=UEFA_CLUB_CUP_IDS, type="Cup"
+            ),
+        )
 
 
 class Competition(models.Model):
