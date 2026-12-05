@@ -5,10 +5,15 @@ class Country(models.Model):
     code = models.CharField(max_length=6, unique=True)
     name = models.CharField(max_length=100, unique=True)
     flag = models.URLField(max_length=200, blank=True)
-    deactivate = models.BooleanField(default=False)
+    deactivate = models.BooleanField(default=True)
 
     def __str__(self):
         return self.name
+
+
+class CompetitionQuerySet(models.QuerySet):
+    def enabled_for_import(self):
+        return self.filter(active=True, deactivate=False, country__deactivate=False)
 
 
 class Competition(models.Model):
@@ -35,6 +40,8 @@ class Competition(models.Model):
     active = models.BooleanField(default=False)
     deactivate = models.BooleanField(default=False)
 
+    objects = CompetitionQuerySet.as_manager()
+
     def __str__(self):
         return self.name
 
@@ -47,6 +54,7 @@ class CompetitionSeason(models.Model):
     )
     year = models.IntegerField()
     current = models.BooleanField(default=False)
+    fixture_statistics_available = models.BooleanField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -128,3 +136,21 @@ class Participation(models.Model):
 
     def __str__(self):
         return f"{self.team.name} - {self.season}"
+
+
+class FootballCatalogRun(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        PARTIAL = "partial", "Partial"
+        FAILED = "failed", "Failed"
+
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.RUNNING
+    )
+    results = models.JSONField(default=list, blank=True)
+
+    def __str__(self):
+        return f"Football catalog run {self.pk}"

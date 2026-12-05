@@ -43,6 +43,9 @@ services:
 
   celeryworker:
     <<: *django
+    user: dev-user
+    security_opt:
+      - no-new-privileges:true
     image: bet_app_local_celeryworker
     container_name: bet_app_local_celeryworker
     depends_on:
@@ -53,6 +56,9 @@ services:
 
   celerybeat:
     <<: *django
+    user: dev-user
+    security_opt:
+      - no-new-privileges:true
     image: bet_app_local_celerybeat
     container_name: bet_app_local_celerybeat
     depends_on:
@@ -63,6 +69,9 @@ services:
 
   flower:
     <<: *django
+    user: dev-user
+    security_opt:
+      - no-new-privileges:true
     image: bet_app_local_flower
     container_name: bet_app_local_flower
     ports:

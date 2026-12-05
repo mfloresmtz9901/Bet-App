@@ -33,6 +33,7 @@ prune *args:
 logs *args:
     @docker compose logs -f {{args}}
 
-# manage: Executes `manage.py` command.
+# Run a Django command, for example: just manage sync_football_teams 262
+[positional-arguments]
 manage +args:
-    @docker compose run --rm django python ./manage.py {{args}}
+    @docker compose run --rm django python ./manage.py "$@"

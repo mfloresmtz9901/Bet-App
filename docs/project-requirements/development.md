@@ -16,6 +16,9 @@ just logs        # Tail logs (append service name to filter, e.g. just logs djan
 just manage <cmd>  # Run any manage.py command inside the container
 ```
 
+From the repository root, run `just manage check` to run Django's system check.
+The Just recipe is named `manage` and invokes `manage.py` inside the container.
+
 **Without Docker** (using the local `.venv` with `uv`):
 
 ```bash
