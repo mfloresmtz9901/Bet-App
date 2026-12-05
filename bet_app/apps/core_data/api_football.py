@@ -22,6 +22,8 @@ def fetch(api_key, endpoint, **filters):
     request = Request(url, headers={"x-apisports-key": api_key})  # noqa: S310
     try:
         with urlopen(request, timeout=30) as response:  # noqa: S310
+            if response.status == HTTPStatus.NO_CONTENT:
+                return []
             payload = json.load(response)
     except HTTPError as exc:
         msg = f"API-Football /{endpoint} returned HTTP {exc.code}."

@@ -9,6 +9,8 @@ class Match(models.Model):
         POSTPONED = "postponed", "Postponed"
         CANCELLED = "cancelled", "Cancelled"
         ABANDONED = "abandoned", "Abandoned"
+        SUSPENDED = "suspended", "Suspended"
+        AWARDED = "awarded", "Awarded"
 
     remote_id = models.IntegerField(unique=True)
     season = models.ForeignKey(
@@ -32,6 +34,10 @@ class Match(models.Model):
         choices=Status.choices,
         default=Status.SCHEDULED,
     )
+    home_goals = models.PositiveSmallIntegerField(null=True, blank=True)
+    away_goals = models.PositiveSmallIntegerField(null=True, blank=True)
+    home_penalties = models.PositiveSmallIntegerField(null=True, blank=True)
+    away_penalties = models.PositiveSmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -50,6 +56,8 @@ class Match(models.Model):
                         "postponed",
                         "cancelled",
                         "abandoned",
+                        "suspended",
+                        "awarded",
                     ],
                 ),
                 name="match_valid_status",
@@ -105,3 +113,38 @@ class MatchTeamStatistics(models.Model):
             return self.match.away_team
         message = "Statistics side must be home or away."
         raise ValueError(message)
+
+
+class FixtureImportRun(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        PARTIAL = "partial", "Partial"
+        FAILED = "failed", "Failed"
+
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    date_from = models.DateField()
+    date_to = models.DateField()
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.RUNNING,
+    )
+    results = models.JSONField(default=list, blank=True)
+
+    def __str__(self):
+        return f"Fixture import run {self.pk}"
+
+
+class KickoffAlert(models.Model):
+    match = models.OneToOneField(
+        Match,
+        on_delete=models.CASCADE,
+        related_name="kickoff_alert",
+    )
+    kickoff = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return str(self.match)
