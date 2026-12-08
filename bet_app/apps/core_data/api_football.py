@@ -15,13 +15,13 @@ class TransientProviderError(CommandError):
     pass
 
 
-def fetch(api_key, endpoint, **filters):
+def fetch(api_key, endpoint, *, request_timeout=30, **filters):
     url = f"{API_URL}/{endpoint}"
     if filters:
         url = f"{url}?{urlencode(filters)}"
     request = Request(url, headers={"x-apisports-key": api_key})  # noqa: S310
     try:
-        with urlopen(request, timeout=30) as response:  # noqa: S310
+        with urlopen(request, timeout=request_timeout) as response:  # noqa: S310
             if response.status == HTTPStatus.NO_CONTENT:
                 return []
             payload = json.load(response)

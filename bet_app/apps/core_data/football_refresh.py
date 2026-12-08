@@ -8,10 +8,10 @@ from django.utils import timezone
 
 from .api_football import TransientProviderError
 from .api_football import fetch
+from .football_catalog import sync_international_club_cup
 from .football_catalog import sync_leagues
 from .football_catalog import sync_teams
-from .football_catalog import sync_uefa_cup
-from .models import UEFA_CLUB_CUP_IDS
+from .models import INTERNATIONAL_CLUB_CUP_IDS
 from .models import Competition
 from .models import Country
 from .models import FootballCatalogRun
@@ -73,13 +73,13 @@ def refresh_competitions(results):
     for country in Country.objects.filter(deactivate=False).order_by("code"):
         refresh_catalog_scope(api_key, today, results, country=country)
 
-    uefa_ids = (
+    international_cup_ids = (
         Competition.objects.enabled_for_import()
-        .filter(country__isnull=True, remote_id__in=UEFA_CLUB_CUP_IDS)
+        .filter(country__isnull=True, remote_id__in=INTERNATIONAL_CLUB_CUP_IDS)
         .order_by("remote_id")
         .values_list("remote_id", flat=True)
     )
-    for league_id in uefa_ids:
+    for league_id in international_cup_ids:
         refresh_catalog_scope(api_key, today, results, league_id=league_id)
 
 
@@ -94,7 +94,7 @@ def refresh_catalog_scope(api_key, today, results, *, country=None, league_id=No
     try:
         leagues = fetch(api_key, "leagues", **filters)
         if country is None:
-            leagues = sync_uefa_cup(league_id, leagues)
+            leagues = sync_international_club_cup(league_id, leagues)
     except CommandError as exc:
         results.append(failure_result(catalog, exc))
         return

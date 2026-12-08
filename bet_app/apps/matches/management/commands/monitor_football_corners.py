@@ -23,7 +23,7 @@ class Command(BaseCommand):
         if install_schedule:
             self.install_schedule()
             self.stdout.write(
-                "Scheduled three-minute corner checks and one-minute priority checks."
+                "Scheduled two-minute live checks and one-minute priority checks."
             )
             return
 
@@ -42,8 +42,8 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def install_schedule(self):
-        self.save_schedule(SCHEDULE_NAME, "*/3", priority_only=False)
-        self.save_schedule(PRIORITY_SCHEDULE_NAME, "1-59/3,2-59/3", priority_only=True)
+        self.save_schedule(SCHEDULE_NAME, "*/2", priority_only=False)
+        self.save_schedule(PRIORITY_SCHEDULE_NAME, "1-59/2", priority_only=True)
 
     def save_schedule(self, name, minute, *, priority_only):
         schedule, _ = CrontabSchedule.objects.get_or_create(

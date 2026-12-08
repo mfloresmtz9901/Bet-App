@@ -273,3 +273,25 @@ Local rollout verified API-Football IDs 2, 3, and 848 and activated all three
 cups. Imported 81, 76, and 165 team-season links respectively. Fixture run 6
 synced 18 fixtures per cup for December 2–12, 2026. No live UEFA v2 forecast
 was observed during rollout.
+
+### Finished match forecast comparison
+
+- Status complete
+- Score paired pre-match v1 and v2 estimates and paired live forecasts
+  against finalized regulation corner totals.
+- Run locally without writing rows or requesting provider data.
+
+Run `just manage compare_corner_forecasts` for the last 30 days, or
+override the window with `--days`. Only confirmed regulation finishes
+with finalized corner counts can be scored. Pre-match estimates are
+compared on the same team sides using mean absolute error. Live skill is
+scored with Brier score using the paired sample closest to minute 60
+within minutes 55–65, while the five-corner target was still open. The
+report also counts hits among selected probabilities at or above 65%;
+this is a probability cutoff check, independent of the alert gate.
+
+The focused command test passed on SQLite with migrations disabled.
+The read-only report also ran against local PostgreSQL. The default
+window contained 174 regulation finishes and zero paired team estimates
+or live forecasts. Six v2 predictions were all for scheduled fixtures at
+the time of the check. Ruff and diff checks passed.

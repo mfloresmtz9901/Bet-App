@@ -171,12 +171,12 @@ def test_corner_schedule_installs_once():
     call_command("monitor_football_corners", "--install-schedule")
     schedule = PeriodicTask.objects.get(name=SCHEDULE_NAME)
     assert schedule.enabled
-    assert schedule.crontab.minute == "*/3"
+    assert schedule.crontab.minute == "*/2"
     assert schedule.task == "bet_app.apps.matches.tasks.monitor_corner_alerts"
     priority = PeriodicTask.objects.get(name=PRIORITY_SCHEDULE_NAME)
     assert priority.enabled
     assert set(priority.crontab.schedule.minute) == set(range(60)) - set(
-        range(0, 60, 3)
+        range(0, 60, 2)
     )
 
 
