@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from datetime import datetime
 
 from celery import shared_task
@@ -7,6 +8,7 @@ from django.db import connection
 from django.utils import timezone
 from django_celery_beat.models import PeriodicTask
 
+from .alert_results import daily_alert_report
 from .fixture_refresh import refresh_fixtures
 from .kickoff_alerts import create_kickoff_alerts
 from .live_match_monitor import monitor_live_corners
@@ -109,3 +111,8 @@ def monitor_yellow_cards():
 @shared_task
 def push_telegram_yellow_card_alerts(since):
     return deliver_yellow_card_alerts(datetime.fromisoformat(since))
+
+
+@shared_task
+def report_daily_telegram_alerts(day):
+    return daily_alert_report(date.fromisoformat(day), refresh_statistics=True)
