@@ -23,14 +23,18 @@ SCHEDULE_NAME = "Telegram yellow card alert delivery"
 
 
 class Command(BaseCommand):
-    help = "Send a yellow-card demo or enable Telegram delivery until local midnight."
+    help = "Send a yellow-card demo or schedule Telegram delivery."
 
     def add_arguments(self, parser):
         action = parser.add_mutually_exclusive_group(required=True)
         action.add_argument("--send-test", action="store_true")
         action.add_argument("--install-schedule", action="store_true")
+        parser.add_argument("--continuous", action="store_true")
 
-    def handle(self, *args, send_test, **options):
+    def handle(self, *args, send_test, continuous, **options):
+        if send_test and continuous:
+            msg = "--continuous requires --install-schedule."
+            raise CommandError(msg)
         token = bot_token()
         chat_id, topic = alert_destination("TELEGRAM_YELLOW_CARDS_TOPIC_ID")
         chat = telegram_request(token, "getChat", chat_id=chat_id)
@@ -53,9 +57,18 @@ class Command(BaseCommand):
 
         mexico_city = ZoneInfo(SCHEDULE_TIMEZONE)
         tomorrow = timezone.localdate(timezone=mexico_city) + timedelta(days=1)
-        expires = datetime.combine(tomorrow, time.min, tzinfo=mexico_city)
+        expires = (
+            None
+            if continuous
+            else datetime.combine(tomorrow, time.min, tzinfo=mexico_city)
+        )
         self.install_schedule(expires)
-        self.stdout.write(f"Enabled yellow-card delivery until {expires.isoformat()}.")
+        summary = (
+            "Enabled continuous yellow-card delivery."
+            if expires is None
+            else f"Enabled yellow-card delivery until {expires.isoformat()}."
+        )
+        self.stdout.write(summary)
 
     @transaction.atomic
     def install_schedule(self, expires):
@@ -72,7 +85,7 @@ class Command(BaseCommand):
                 "clocked": None,
                 "enabled": True,
                 "expires": expires,
-                "expire_seconds": None,
+                "expire_seconds": 60 if expires is None else None,
                 "kwargs": json.dumps({"since": timezone.now().isoformat()}),
             },
         )
