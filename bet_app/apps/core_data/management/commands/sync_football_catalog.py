@@ -5,8 +5,8 @@ from django.core.management.base import CommandError
 from django.db import transaction
 
 from bet_app.apps.core_data.api_football import fetch
+from bet_app.apps.core_data.football_catalog import sync_international_club_cup
 from bet_app.apps.core_data.football_catalog import sync_leagues
-from bet_app.apps.core_data.football_catalog import sync_uefa_cup
 from bet_app.apps.core_data.models import UEFA_CLUB_CUP_IDS
 from bet_app.apps.core_data.models import Country
 
@@ -34,7 +34,9 @@ class Command(BaseCommand):
 
         if options["catalog"] == "uefa":
             for league_id in UEFA_CLUB_CUP_IDS:
-                cups = sync_uefa_cup(league_id, fetch(api_key, "leagues", id=league_id))
+                cups = sync_international_club_cup(
+                    league_id, fetch(api_key, "leagues", id=league_id)
+                )
                 self.stdout.write(f"{league_id}: synced {cups[0]['league']['name']}.")
             return
 

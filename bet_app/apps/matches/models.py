@@ -219,14 +219,50 @@ class LiveMatchSample(models.Model):
         return f"{self.match} - {self.captured_at}"
 
 
+class LiveCornerMarketSnapshot(models.Model):
+    class QuoteStatus(models.TextChoices):
+        UNAVAILABLE = "unavailable", "Provider unavailable"
+        NO_MARKETS = "no_markets", "No eligible corner markets"
+        BLOCKED = "blocked", "Markets blocked"
+        STALE = "stale", "Quote timestamp stale or missing"
+        OUT_OF_SYNC = "out_of_sync", "Quote minute out of sync"
+        AVAILABLE = "available", "Quotes received"
+
+    sample = models.OneToOneField(
+        LiveMatchSample, on_delete=models.CASCADE, related_name="corner_market_snapshot"
+    )
+    checked_at = models.DateTimeField()
+    provider_updated_at = models.DateTimeField(null=True, blank=True)
+    provider_minute = models.PositiveSmallIntegerField(null=True, blank=True)
+    quote_status = models.CharField(max_length=16, choices=QuoteStatus.choices)
+    quotes = models.JSONField(default=list, blank=True)
+    offset_forecasts = models.JSONField(default=list, blank=True)
+    candidate = models.JSONField(default=dict, blank=True)
+
+    def __str__(self):
+        return f"Live corner markets for {self.sample}"
+
+
 class CornerAlert(models.Model):
+    class Version(models.TextChoices):
+        V1 = "v1", "v1"
+        V3 = "v3", "v3"
+
+    class Scope(models.TextChoices):
+        HOME = "home", "Home"
+        AWAY = "away", "Away"
+        MATCH = "match", "Match total"
+
     match = models.ForeignKey(
         Match, on_delete=models.CASCADE, related_name="corner_alerts"
     )
     sample = models.ForeignKey(
         LiveMatchSample, on_delete=models.CASCADE, related_name="corner_alerts"
     )
-    side = models.CharField(max_length=4, choices=MatchTeamStatistics.Side.choices)
+    side = models.CharField(max_length=5, choices=Scope.choices)
+    version = models.CharField(
+        max_length=2, choices=Version.choices, default=Version.V1, db_default=Version.V1
+    )
     threshold = models.PositiveSmallIntegerField()
     probability = models.FloatField()
     created_at = models.DateTimeField(auto_now_add=True)
@@ -235,9 +271,105 @@ class CornerAlert(models.Model):
         ordering = ("-created_at", "-pk")
         constraints = [
             models.UniqueConstraint(
-                fields=["match", "side", "threshold"], name="unique_match_corner_alert"
+                fields=["match", "side", "threshold", "version"],
+                name="unique_versioned_corner_alert",
             ),
         ]
 
     def __str__(self):
         return f"{self.match} - {self.side} {self.threshold}+ corners"
+
+
+class YellowCardForecast(models.Model):
+    class Version(models.TextChoices):
+        LEGACY = "legacy", "Legacy"
+        V3 = "v3", "V3 rolling window"
+
+    version = models.CharField(
+        max_length=6, choices=Version.choices, default=Version.LEGACY
+    )
+    sample = models.OneToOneField(
+        LiveMatchSample, on_delete=models.CASCADE, related_name="yellow_card_forecast"
+    )
+    current_cards = models.PositiveSmallIntegerField()
+    quiet_minute = models.PositiveSmallIntegerField()
+    quiet_cards = models.PositiveSmallIntegerField()
+    burst_start_minute = models.PositiveSmallIntegerField()
+    burst_cards = models.PositiveSmallIntegerField()
+    league_expected_total = models.FloatField()
+    baseline_fixture_ids = models.JSONField(default=list)
+    expected_remaining = models.FloatField()
+    probabilities = models.JSONField(default=dict)
+
+    def __str__(self):
+        return f"Yellow-card forecast for {self.sample}"
+
+
+class YellowCardAlert(models.Model):
+    match = models.OneToOneField(
+        Match, on_delete=models.CASCADE, related_name="yellow_card_alert"
+    )
+    forecast = models.OneToOneField(YellowCardForecast, on_delete=models.CASCADE)
+    target = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.match} - {self.target}+ total yellow cards"
+
+    @property
+    def probability(self):
+        return self.forecast.probabilities[str(self.target)]
+
+
+class TelegramDeliveryAttempt(models.Model):
+    class Status(models.TextChoices):
+        SENDING = "sending", "Sending"
+        SENT = "sent", "Sent"
+        REJECTED = "rejected", "Rejected"
+        UNCERTAIN = "uncertain", "Uncertain"
+
+    chat_id = models.BigIntegerField()
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.SENDING
+    )
+    message_id = models.BigIntegerField(null=True, blank=True)
+    error = models.CharField(max_length=160, blank=True)
+    attempted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        abstract = True
+
+    def __str__(self):
+        return f"Telegram delivery {self.pk}"
+
+
+class TelegramCornerDelivery(TelegramDeliveryAttempt):
+    alert = models.ForeignKey(
+        CornerAlert,
+        on_delete=models.CASCADE,
+        related_name="telegram_deliveries",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["alert", "chat_id"],
+                name="unique_telegram_corner_delivery",
+            ),
+        ]
+
+
+class TelegramYellowCardDelivery(TelegramDeliveryAttempt):
+    alert = models.ForeignKey(
+        YellowCardAlert,
+        on_delete=models.CASCADE,
+        related_name="telegram_deliveries",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["alert", "chat_id"],
+                name="unique_telegram_yellow_card_delivery",
+            ),
+        ]

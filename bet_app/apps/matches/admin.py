@@ -7,10 +7,15 @@ from .fixture_refresh import SCHEDULE_TIMEZONE
 from .models import CornerAlert
 from .models import FixtureImportRun
 from .models import KickoffAlert
+from .models import LiveCornerMarketSnapshot
 from .models import LiveMatchSample
 from .models import Match
 from .models import MatchAnalysisSnapshot
 from .models import MatchTeamStatistics
+from .models import TelegramCornerDelivery
+from .models import TelegramYellowCardDelivery
+from .models import YellowCardAlert
+from .models import YellowCardForecast
 
 
 class MatchTeamStatisticsInline(admin.TabularInline):
@@ -188,8 +193,9 @@ class LiveMatchSampleAdmin(admin.ModelAdmin):
 
 @admin.register(CornerAlert)
 class CornerAlertAdmin(admin.ModelAdmin):
-    list_display = ("match", "side", "threshold", "chance", "created_at")
+    list_display = ("match", "version", "side", "threshold", "chance", "created_at")
     readonly_fields = (*list_display, "sample", "recent_corner_totals")
+    list_filter = ("version",)
     list_select_related = ("match__home_team", "match__away_team", "sample")
     search_fields = ("=match__remote_id",)
 
@@ -199,10 +205,108 @@ class CornerAlertAdmin(admin.ModelAdmin):
 
     @admin.display(description="Recent corner totals (newest first)")
     def recent_corner_totals(self, alert):
+        if alert.version == CornerAlert.Version.V3:
+            return "—"
         recent = alert.sample.forecasts[alert.side]["recent_results"]
         return ", ".join(str(item["corners"]) for item in recent)
 
     def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(LiveCornerMarketSnapshot)
+class LiveCornerMarketSnapshotAdmin(admin.ModelAdmin):
+    list_display = ("sample", "quote_status", "selected_market", "checked_at")
+    readonly_fields = (
+        *list_display,
+        "provider_updated_at",
+        "provider_minute",
+        "quotes",
+        "offset_forecasts",
+        "candidate",
+    )
+    list_filter = ("quote_status",)
+    list_select_related = ("sample__match__home_team", "sample__match__away_team")
+    search_fields = ("=sample__match__remote_id",)
+    ordering = ("-checked_at",)
+
+    @admin.display(description="v3 shadow candidate")
+    def selected_market(self, snapshot):
+        candidate = snapshot.candidate
+        if candidate:
+            return (
+                f"{candidate['scope'].title()} over {candidate['line']} "
+                f"({candidate['probability']:.0%})"
+            )
+        return "—"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(TelegramCornerDelivery, TelegramYellowCardDelivery)
+class TelegramDeliveryAdmin(admin.ModelAdmin):
+    list_display = ("alert", "status", "message_id", "attempted_at")
+    readonly_fields = (*list_display, "chat_id", "error")
+    list_filter = ("status",)
+    list_select_related = ("alert__match__home_team", "alert__match__away_team")
+    ordering = ("-attempted_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(YellowCardForecast)
+class YellowCardForecastAdmin(admin.ModelAdmin):
+    list_display = (
+        "sample",
+        "version",
+        "current_cards",
+        "burst_cards",
+        "probabilities",
+    )
+    readonly_fields = (
+        *list_display,
+        "quiet_minute",
+        "quiet_cards",
+        "burst_start_minute",
+        "league_expected_total",
+        "baseline_fixture_ids",
+        "expected_remaining",
+    )
+    list_select_related = ("sample__match__home_team", "sample__match__away_team")
+    search_fields = ("=sample__match__remote_id",)
+    ordering = ("-sample__captured_at",)
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(YellowCardAlert)
+class YellowCardAlertAdmin(admin.ModelAdmin):
+    list_display = ("match", "target", "estimated_chance", "created_at")
+    readonly_fields = (*list_display, "forecast")
+    list_select_related = ("match__home_team", "match__away_team", "forecast")
+    search_fields = ("=match__remote_id",)
+    ordering = ("-created_at",)
+
+    @admin.display(description="Estimated chance")
+    def estimated_chance(self, alert):
+        return f"{alert.probability:.0%}"
+
+    def has_add_permission(self, request, obj=None):
         return False
 
     def has_delete_permission(self, request, obj=None):

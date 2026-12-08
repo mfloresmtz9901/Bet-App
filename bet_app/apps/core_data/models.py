@@ -12,6 +12,7 @@ class Country(models.Model):
 
 
 UEFA_CLUB_CUP_IDS = (2, 3, 848)
+INTERNATIONAL_CLUB_CUP_IDS = (*UEFA_CLUB_CUP_IDS, 17)
 
 
 class CompetitionQuerySet(models.QuerySet):
@@ -19,7 +20,9 @@ class CompetitionQuerySet(models.QuerySet):
         return self.filter(active=True, deactivate=False).filter(
             models.Q(country__deactivate=False)
             | models.Q(
-                country__isnull=True, remote_id__in=UEFA_CLUB_CUP_IDS, type="Cup"
+                country__isnull=True,
+                remote_id__in=INTERNATIONAL_CLUB_CUP_IDS,
+                type="Cup",
             ),
         )
 

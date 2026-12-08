@@ -9,7 +9,7 @@ from .models import Team
 from .models import Venue
 
 
-def sync_uefa_cup(league_id, leagues):
+def sync_international_club_cup(league_id, leagues):
     cups = [
         item
         for item in leagues
